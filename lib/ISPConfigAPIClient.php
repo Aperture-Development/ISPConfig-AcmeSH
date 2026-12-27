@@ -1,31 +1,34 @@
 <?php
-/* *
+/**
  * ISPConfig Simple SSL Soap Client
  * 
  * Description: Allows easy changes to SSL Certificates of ISPConfig Websites
  * 
  * @author Aperture Development <developers@aperture-Development.de>
- * @version 0.0.2
- * @license by-sa 4.0
+ * @version 1.0.0
+ * @license Apache-2.0
+ * SPDX-License-Identifier: Apache-2.0
 */
-
-class ISPConfigSoap {
-    private $client = null; 
-    private $session_id = null;
+class ISPConfigAPIClient {
+    private ?ISPConfigSoapClient $client;
+    private ?string $session_id;
 
     /**
      * Class Constructor
      *
      * Description: Connects the soap client to the ISPConfig API
-     * 
+     *
      * @param string $uri The ISPConfig URI to connect to
      * @param string $username The ISPConfig Soap Username
      * @param string $password The ISPConfig Soap Password
-     * 
-     * @author     Aperture Development <developers@aperture-Development.de>
+     *
+     * @throws SoapFault
+     * @throws Exception When login to ISPconfig instance failed
      * @copyright  2021 Aperture Development
+     * @author     Aperture Development <developers@aperture-Development.de>
      */
-    function __construct(string $uri, string $username, string $password){
+    public function __construct(string $uri, string $username, string $password)
+    {
         $context = stream_context_create(array(
             'ssl' => array(
                 'verify_peer'      => false,
@@ -33,37 +36,37 @@ class ISPConfigSoap {
             )
         ));
         
-        $this->client = new SoapClient(null, array(
-            'location'       => $uri . 'index.php',
-            'uri'            => $uri,
-            'trace'          => 1,
-            'exceptions'     => 1,
-            'stream_context' => $context
-        ));
+        $this->client = new ISPConfigSoapClient($uri . 'index.php', $uri, ['stream_context' => $context]);
 
         if ($this->session_id = $this->client->login($username, $password)) {
-            echo 'Logged into ISPconfig, SessionID: ' . $this->session_id . PHP_EOL;
+            echo 'Logged into ISPConfig, SessionID: ' . $this->session_id . PHP_EOL;
         } else {
             throw new Exception('Login failed, aborting execution');
         }
     }
 
     /**
-     * loadUpdateableDomains
+     * loadUpdatableDomains
      *
-     * Description: Loads all avaiable domains for SSL update. If the domain is already updated, it will skip. 
-     * 
+     * Description: Loads all available domains for SSL update. If the domain is already updated, it will skip.
+     *
      * @param string $domain The root domain to check for in all webspaces
      * @param string $certificate The new certificate to insert into the domain
-     * 
+     *
      * @return array Array that holds all domains where a SSL update is applicable
-     * 
-     * @author     Aperture Development <developers@aperture-Development.de>
+     *
+     * @throws Exception When the session was not initialized prior to load call
+     * @throws SoapFault
      * @copyright  2021 Aperture Development
+     * @author     Aperture Development <developers@aperture-Development.de>
      */
-    function loadUpdateableDomains(string $domain, string $certificate){
-        if(!$this->session_id) {throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');}
-        $updateableDomains = array();
+    public function loadUpdatableDomains(string $domain, string $certificate): array
+    {
+        if(!$this->session_id) {
+            throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');
+        }
+
+        $updatableDomains = array();
         $client_ids = array();
 
         $allDomains = $this->client->sites_web_domain_get($this->session_id, array('domain' => $domain, 'active' => 'y'));
@@ -76,7 +79,7 @@ class ISPConfigSoap {
                     if(!isset($client_ids[$val['sys_userid']])) {
                         $client_ids[$val['sys_userid']] = $this->client->client_get_id($this->session_id, $val['sys_userid']);
                     }
-                    $updateableDomains[$val['domain']] = array(
+                    $updatableDomains[$val['domain']] = array(
                         'domain_id' => $val['domain_id'],
                         'client_id' => $client_ids[$val['sys_userid']]
                     );
@@ -85,47 +88,53 @@ class ISPConfigSoap {
             }
         }
 
-        return $updateableDomains;
+        return $updatableDomains;
     }
 
     /**
      * updateDomainData
      *
-     * Description: Updates given domainid with the new sll informations
-     * 
+     * Description: Updates the given domain id with the new SSL information
+     *
      * @param int $domain_id The ID of the domain to update
      * @param int $client_id The client ID of the domain to update
-     * @param array $sslInformations The SSL informations to insert into the webspace
-     * 
-     * @author     Aperture Development <developers@aperture-Development.de>
+     * @param array $sslInformation The SSL informations to insert into the webspace
+     *
+     * @throws Exception When the session was not initialized prior to update call
+     * @throws SoapFault
      * @copyright  2021 Aperture Development
+     * @author     Aperture Development <developers@aperture-Development.de>
      */
-    function updateDomainData(int $domain_id, int $client_id, array $sslInformations){
-        if(!$this->session_id) {throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');}
-        try {
-            $this->client->sites_web_domain_update($this->session_id, $client_id, $domain_id, array(
-                'ssl_cert' => $sslInformations['ssl_cert'],
-                'ssl_bundle' => $sslInformations['ssl_bundle'],
-                'ssl_key' => $sslInformations['ssl_key'],
-                'ssl_action' => 'save'
-            ));
-        } catch(SoapFault $e) {
-            throw $e;
+    public function updateDomainData(int $domain_id, int $client_id, array $sslInformation): void
+    {
+        if(!$this->session_id) {
+            throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');
         }
+
+        $this->client->sites_web_domain_update($this->session_id, $client_id, $domain_id, array(
+            'ssl_cert' => $sslInformation['ssl_cert'],
+            'ssl_bundle' => $sslInformation['ssl_bundle'],
+            'ssl_key' => $sslInformation['ssl_key'],
+            'ssl_action' => 'save'
+        ));
     }
 
     /**
      * logoutSoapClient
      *
      * Description: Logs out the ISPConfig Soap client
-     * 
-     * @return I have no idea tbh
-     * 
+     *
+     * @throws Exception When the session was not initialized prior to logout call
+     * @throws SoapFault
      * @author     Aperture Development <developers@aperture-Development.de>
      * @copyright  2021 Aperture Development
      */
-    function logoutSoapClient() {
-        if(!$this->session_id) {throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');}
+    public function logoutSoapClient(): null
+    {
+        if(!$this->session_id) {
+            throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');
+        }
+
         return $this->client->logout($this->session_id);
     }
 
@@ -133,14 +142,19 @@ class ISPConfigSoap {
      * Class Deconstructor
      *
      * Description: The class deconstructor logs out the Soap client before deconstructing the class
-     * 
-     * @return I have no idea tbh
-     * 
+     *
+     * @throws Exception When the session was not initialized prior to destruction
+     * @throws SoapFault
      * @author     Aperture Development <developers@aperture-Development.de>
      * @copyright  2021 Aperture Development
      */
-    function __destruct(){
-        if(!$this->session_id) {throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');}
+    public function __destruct()
+    {
+        if(!$this->session_id)
+        {
+            throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');
+        }
+
         $this->client->logout($this->session_id);
     }
 }
