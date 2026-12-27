@@ -125,12 +125,14 @@ class ISPConfigAPIClient {
      *
      * Description: Logs out the ISPConfig Soap client
      *
+     * @return bool True if logout was successfull, false if not
+     *
      * @throws Exception When the session was not initialized prior to logout call
      * @throws SoapFault
      * @author     Aperture Development <developers@aperture-Development.de>
      * @copyright  2021 Aperture Development
      */
-    public function logoutSoapClient(): null
+    public function logoutSoapClient(): bool
     {
         if(!$this->session_id) {
             throw new Exception('No session ID was Set, aborting execution!' . PHP_EOL . 'Please verify the username and password to log into ISPConfig');
