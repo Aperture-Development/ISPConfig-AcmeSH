@@ -20,7 +20,7 @@ $config = require __DIR__ . "/config.php";
  * Prepare Variables
  */
 # ISPConfig URI
-$ispconfigUri   = $config["ispconfigUri"];
+$ispconfigUri   = $config["ispConfigUri"];
 
 # ISPConfig API username
 $username       = $config["username"];
