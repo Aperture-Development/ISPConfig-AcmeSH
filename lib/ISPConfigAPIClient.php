@@ -9,6 +9,7 @@
  * @license Apache-2.0
  * SPDX-License-Identifier: Apache-2.0
 */
+require_once __DIR__ . '/ISPConfigSoapClient.php';
 class ISPConfigAPIClient {
     private ?ISPConfigSoapClient $client;
     private ?string $session_id;

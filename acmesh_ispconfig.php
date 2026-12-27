@@ -34,8 +34,7 @@ $reloadCmd      = $config["reloadCmd"];
 # Location of the acme.sh certificates (the path defined with --cert-home at the acme.sh installation, by default it's the same path as acme.sh)
 $acmeshLocation = $config["acmeshLocation"];
 
-$scriptPath = dirname(__FILE__);
-require_once($scriptPath . '/lib/ISPConfigAPIClient.php');
+require_once __DIR__ . '/lib/ISPConfigAPIClient.php';
 $arguments = getopt(
         'd:m::f::s::u::p::l::r::h',
         [
@@ -55,7 +54,7 @@ if(
         isset($arguments['help']) ||
         $arguments === []
 ) {
-    echo file_get_contents($scriptPath . '/help.txt');
+    echo file_get_contents(__DIR__ . '/help.txt');
     exit(0);
 }
 
